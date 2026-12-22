@@ -70,7 +70,7 @@ unexpected: ext_attr, resize_inode, dir_index, orphan_file, 64bit, flex_bg, meta
 | Fixture images | 2 |
 | Bad images | 22 |
 
-Bộ mẫu Sprint 2 cũng được đo lại trong máy ảo với mã hiện tại và vẫn khớp cả 297 block. `tests/test_large_images.sh` khớp trên cả hai bản build. Một bản clone mới, sau `make clean`, build và qua cùng các phép kiểm.
+Bộ mẫu Sprint 2 cũng được đo lại trong máy ảo với mã hiện tại và vẫn khớp cả 297 block. `tests/test_large_images.sh` khớp trên cả hai bản build. Một bản clone mới, sau `make clean`, build được, qua bảy nhóm và phép kiểm trong máy ảo với bộ mẫu Sprint 4.
 
 ```bash
 make test fixtures=fixtures/sprint4
