@@ -103,7 +103,7 @@ Khi in trực tiếp ra terminal, cả `image` và `live` đều căn cột theo
 **[measured]** Hai mục cuối của lệnh `NO_COLOR=1 build/extinspect image fixtures/sprint2/ext3.img /lab/ladder.bin` trên terminal 120 cột.
 
 ```text
-BLOCK MAPPING  ·  3 ranges
+BLOCK MAPPING - 3 ranges
 ────────────────────────────────────────────────────────────────────────────────────────────────
   #    Kind    File offset (B)    Length (B)    Image offset (B)    FS block    Addressing
   ─    ────    ───────────────    ──────────    ────────────────    ────────    ───────────────
@@ -268,10 +268,10 @@ Quy ước cho coding agent nằm trong [AGENT.md](AGENT.md).
 
 | Sprint | Việc | Đạt khi |
 | --- | --- | --- |
-| 1 · Tuần 1–2 | Đọc tài liệu ext3/ext4. Cài e2fsprogs trên máy Linux. Viết script tạo hai image mẫu, ghi lại version tool và feature thực tế. `live` in metadata từ `statx`. | Hai image qua `e2fsck -fn` và `dumpe2fs -h` đúng profile. Metadata của `live` khớp `stat`. |
-| 2 · Tuần 3–4 | `live` thêm FIEMAP (batch, hole, unwritten, delayed allocation). `image` kiểm tra superblock và profile, tra path ra inode. | Mapping của `live` khớp `filefrag -v`. `image` ra cùng inode number với `stat` và `debugfs`. |
-| 3 · Tuần 5–6 | Giải mã vị trí block trong image: ext3 (direct, single, double indirect), ext4 (extent tree depth 0 và 1). | Block khớp `debugfs` và khớp `live` trên cả hai image, kể cả các ranh giới ở mục 6. |
-| 4 · Tuần 7–8 | Test file rỗng, unwritten, inode ngoài group 0, hard link, symlink, image lỗi. Kiểm tra hash image gốc. Hoàn thiện demo và báo cáo. | Mọi trường hợp ở mục 6 có kết quả. SHA-256 image gốc không đổi. Báo cáo tách rõ thiết kế, synthetic và kết quả đo. |
+| 1 - Tuần 1–2 | Đọc tài liệu ext3/ext4. Cài e2fsprogs trên máy Linux. Viết script tạo hai image mẫu, ghi lại version tool và feature thực tế. `live` in metadata từ `statx`. | Hai image qua `e2fsck -fn` và `dumpe2fs -h` đúng profile. Metadata của `live` khớp `stat`. |
+| 2 - Tuần 3–4 | `live` thêm FIEMAP (batch, hole, unwritten, delayed allocation). `image` kiểm tra superblock và profile, tra path ra inode. | Mapping của `live` khớp `filefrag -v`. `image` ra cùng inode number với `stat` và `debugfs`. |
+| 3 - Tuần 5–6 | Giải mã vị trí block trong image: ext3 (direct, single, double indirect), ext4 (extent tree depth 0 và 1). | Block khớp `debugfs` và khớp `live` trên cả hai image, kể cả các ranh giới ở mục 6. |
+| 4 - Tuần 7–8 | Test file rỗng, unwritten, inode ngoài group 0, hard link, symlink, image lỗi. Kiểm tra hash image gốc. Hoàn thiện demo và báo cáo. | Mọi trường hợp ở mục 6 có kết quả. SHA-256 image gốc không đổi. Báo cáo tách rõ thiết kế, synthetic và kết quả đo. |
 
 ## 9. Tài liệu tham khảo
 

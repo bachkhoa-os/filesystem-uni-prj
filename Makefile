@@ -1,5 +1,15 @@
 .DEFAULT_GOAL := all
 
+# Start every run on a clean screen, before any recipe prints. Skip it when the
+# output is not a terminal, on dry runs (-n) and in nested makes. -x keeps scrollback.
+ifeq ($(MAKELEVEL),0)
+ifneq ($(MAKE_TERMOUT),)
+ifeq ($(findstring n,$(firstword -$(MAKEFLAGS))),)
+$(shell [ "$${TERM:-dumb}" = dumb ] || clear -x >/dev/tty 2>/dev/null)
+endif
+endif
+endif
+
 CPPFLAGS += -D_GNU_SOURCE -Isrc
 CFLAGS += -std=gnu11 -Wall -Wextra -Wpedantic -Werror
 
@@ -77,10 +87,6 @@ test: test-start all $(unit_tests)
 	@bash scripts/run_tests.sh "$(report_test)" "$(fiemap_test)" "$(image_test)" "$(cli)" "$(fixtures)" "$(out)"
 
 test-start:
-	@if [ -t 1 ] && [ -n "$$TERM" ] && [ "$$TERM" != dumb ] && \
-	    command -v clear >/dev/null 2>&1; then \
-		clear -x 2>/dev/null || :; \
-	fi
 	@printf 'extinspect tests (%s)\n\n== Build ==\n' '$(variant)'
 
 clean:

@@ -62,17 +62,17 @@ b992a1e (HEAD -> main, origin/main, origin/HEAD) Add project description to READ
 
 ## 2. Tiến độ theo sprint
 
-- **Sprint 1 · Hoàn thành** theo tiêu chí metadata và hai fixture trong `docs/sprint-1.md`. CLI đã đối chiếu trực tiếp ở mục 3 là `build/extinspect live README.md`.
+- **Sprint 1 - Hoàn thành** theo tiêu chí metadata và hai fixture trong `docs/sprint-1.md`. CLI đã đối chiếu trực tiếp ở mục 3 là `build/extinspect live README.md`.
 - `src/main.c` → phân luồng CLI. `src/live.c` → mở một file descriptor chỉ đọc bằng `openat2`, dùng `statx` với `AT_EMPTY_PATH` để đọc inode, mode, UID/GID, số liên kết, size, số sector và timestamp.
 - `src/report.c` → xét từng bit `stx_mask`, in `unavailable` cho trường thiếu, giữ giá trị 0 và nano giây. `scripts/make_fixtures.sh`, `scripts/check_fixtures.sh`, `scripts/check_live.sh` → tạo mẫu, kiểm tra disk image và đối chiếu metadata với GNU `stat`.
 - Giới hạn Sprint 1 là metadata của regular file. `tests/test_live.sh` kiểm tra từ chối FIFO và symlink ở mọi thành phần đường dẫn. FIEMAP được nghiệm thu ở Sprint 2.
-- **Sprint 2 · Hoàn thành** theo hai phép đối chiếu trong `docs/sprint-2.md`. CLI lưu trong log tương ứng với `build/extinspect image fixtures/sprint2/ext4.img /lab/islands.bin`.
+- **Sprint 2 - Hoàn thành** theo hai phép đối chiếu trong `docs/sprint-2.md`. CLI lưu trong log tương ứng với `build/extinspect image fixtures/sprint2/ext4.img /lab/islands.bin`.
 - `src/fiemap.c` → gọi `FS_IOC_FIEMAP` trên cùng descriptor, tối đa 32 extent mỗi batch, không bật `SYNC`. Giới hạn kết quả trong `[0, size)`, bỏ toàn bộ dãy nếu truy vấn lỗi giữa chừng. `src/report.c` → in DATA, HOLE, UNWRITTEN hoặc UNKNOWN cùng offset theo byte và raw flags.
 - `src/image.c` → kiểm tra superblock, feature mask và geometry, tra từ inode 2 qua directory entry, inode bitmap và inode table. Với `n = inode − 1`, `group = n / inodes_per_group` (chia nguyên), `index = n % inodes_per_group`, `offset = inode_table_block × block_size + index × inode_size`.
 - `src/le.h`, `src/io_exact.c` → đọc little-endian, kiểm tra tràn số, lặp `pread` khi đọc ngắn hoặc gặp `EINTR`. `scripts/normalize_mapping.awk` → chuẩn hoá theo byte và gộp các vùng DATA hoặc UNWRITTEN cùng loại, liền cả logical offset lẫn physical offset để so với `filefrag -v -b1`.
 - Trong chế độ `image`, Sprint 2 tra inode qua directory ext3 dùng direct pointer và directory ext4 dùng extent depth 0. CLI `image` trả path, inode, group, index và byte offset của inode. Mã thoát là 0 khi thành công, 1 cho lỗi cú pháp, 2 cho lỗi hệ thống/I/O và 3 cho disk image sai hoặc ngoài phạm vi.
 
-**Sprint 3 · Hoàn thành**
+**Sprint 3 - Hoàn thành**
 
 - `src/image.c` đọc metadata từ inode 256 byte. Hai chế độ dùng chung `file_meta`, `file_mapping` và hàm thêm vùng trong `src/mapping.c`. Kết quả `image_result` giữ cả vị trí inode và block size.
 - `src/image_map.c` chọn bộ giải mã theo profile và cờ extent của inode. Thư mục và tệp thường đều dùng `src/map_ext3.c` hoặc `src/map_ext4.c`. Bộ giải mã kiểm tra giới hạn địa chỉ, loại bỏ kết quả dở dang khi lỗi và chặn trường hợp một block vừa chứa con trỏ vừa được báo là dữ liệu.
@@ -80,7 +80,7 @@ b992a1e (HEAD -> main, origin/main, origin/HEAD) Add project description to READ
 - **[measured]** `scripts/compare_image.sh` đối chiếu với `debugfs` trên image đã unmount. `scripts/check_live.sh` đối chiếu thêm với kết quả `live`, `stat` và `filefrag` đã thu khi mount chỉ đọc. SHA-256 của hai image giữ nguyên. Bài kiểm ngoại tuyến `tests/test_large_images.sh` khớp thêm 3947 block trên hai image tạm.
 - **[synthetic]** Khi nghiệm thu Sprint 3, bộ kiểm thử gồm 3 ca báo cáo, 15 ca FIEMAP, 128 lượt đọc image tự dựng, 22 ca CLI và kiểm tra đường dẫn, 11 ca so sánh ánh xạ. Nhóm thứ sáu kiểm tra hai image thật. Giao diện terminal thêm sau đó nâng số ca báo cáo lên 17. Số ca hiện tại nằm trong [báo cáo Sprint 4](sprint-4.md#4-cách-kiểm-chứng).
 
-**Sprint 4 · Xong phần kỹ thuật**
+**Sprint 4 - Xong phần kỹ thuật**
 
 - `scripts/make_fixtures.sh --full` thêm hard link, symlink và inode ngoài group 0 trên cả hai image. `scripts/compare_image.sh` đối chiếu thêm vị trí inode với `debugfs imap`.
 - `tests/test_bad_images.sh` thử 22 bản sao image hỏng. `scripts/run_vm.sh` chạy mọi phép kiểm cần mount trong QEMU. `scripts/demo.sh` là kịch bản trình bày.

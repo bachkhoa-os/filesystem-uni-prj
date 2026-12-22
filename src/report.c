@@ -300,7 +300,7 @@ static void heading(const struct terminal *t, const char *title, bool top)
     style(t, RESET);
     fputc('\n', t->out);
     rule(t, t->width, top);
-    fputs(top ? "\n\n" : "\n", t->out);
+    fputc('\n', t->out);
 }
 
 enum { VALUE_COLUMN = 16, SECOND_COLUMN = 42 };
@@ -608,8 +608,8 @@ static void terminal_mapping(const struct terminal *t, const struct file_mapping
     if (mapping->status == MAPPING_COMPLETE) {
         char count[32];
         grouped(count, mapping->count);
-        snprintf(title, sizeof(title), "BLOCK MAPPING  %s  %s %s", t->utf8 ? "·" : "-",
-                 count, mapping->count == 1 ? "range" : "ranges");
+        snprintf(title, sizeof(title), "BLOCK MAPPING - %s %s", count,
+                 mapping->count == 1 ? "range" : "ranges");
     }
     heading(t, title, false);
     const char *reason;
