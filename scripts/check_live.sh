@@ -85,6 +85,19 @@ compare_file() {
     sample=$("$stat_cmd" --printf '%i\n%f\n%a\n%u\n%g\n%h\n%s\n%b\n%B\n%X %x\n%Y %y\n%Z %z\n%W %w\n' -- "$path")
     size=$(awk 'NR == 7 { print }' <<<"$sample")
     expected=$(reference_report "$sample")
+    mounted_meta[$name]=$expected
+    checked=$((checked + 1))
+    if [[ -L $path ]]; then
+        # live refuses the symlink. image must later agree with stat on its inode.
+        local status=0
+        actual=$("$cli" live "$path" 2>&1) || status=$?
+        [[ $status == 2 && $actual == 'extinspect: symlinks are not followed'* ]] ||
+            die "live did not refuse the symlink $path"
+        printf '\n%s /lab/%s\nGNU stat (normalized)\n%s\nextinspect live\n%s\n' \
+            "$fs" "$name" "$expected" "$actual"
+        mounted_maps[$name]=
+        return
+    fi
     actual=$("$cli" live "$path")
     frag=$(filefrag -v -b1 -- "$path")
     printf '\n%s /lab/%s\nGNU stat (raw)\n%s\nGNU stat (normalized)\n%s\nextinspect live\n%s\nfilefrag (raw, byte units)\n%s\n' \
@@ -99,14 +112,12 @@ compare_file() {
     if [[ $name == unwritten.bin ]]; then
         [[ $live_map =~ ^UNWRITTEN\ 0\ 8192\ [0-9]+$ ]] ||
             die 'unwritten.bin did not map to 8192 unwritten bytes'
-    elif [[ $name == islands.bin ]]; then
+    elif [[ $name == islands.bin || $name == islands.link ]]; then
         grep -Fxq 'HOLE 4096 4096 -' <<<"$live_map" || die 'islands.bin is missing the expected hole'
         [[ $(dd if="$path" bs=1 skip=8192 count=1 status=none) == B ]] ||
             die 'islands.bin is missing B at byte 8192'
     fi
-    mounted_meta[$name]=$expected
     mounted_maps[$name]=$live_map
-    checked=$((checked + 1))
 }
 
 source "$scripts_dir/compare_image.sh"
@@ -124,6 +135,9 @@ check_image() {
     mounted=1
     if [[ $fs == ext4 && -f $mount_dir/lab/unwritten.bin ]]; then
         names+=(unwritten.bin)
+    fi
+    if [[ -f $mount_dir/lab/far.bin ]]; then
+        names+=(islands.link islands.sym far.bin)
     fi
     local name
     for name in "${names[@]}"; do

@@ -19,10 +19,24 @@ compare_bmap() {
         <(printf '%s\n' "$reference_map") <(printf '%s\n' "$image_map") >&2
 }
 
+# Compare the inode number, block group and byte offset with debugfs imap.
+compare_location() {
+    local image=$1 path=$2 bs=$3 actual=$4 location number group offset
+    location=$(debugfs -R "imap $path" "$image")
+    printf 'debugfs imap\n%s\n' "$location"
+    [[ $location =~ Inode\ ([0-9]+)\ is\ part\ of\ block\ group\ ([0-9]+).*block\ ([0-9]+),\ offset\ (0x[0-9a-f]+) ]] ||
+        die "unexpected debugfs imap output for $path"
+    number=${BASH_REMATCH[1]} group=${BASH_REMATCH[2]}
+    offset=$((BASH_REMATCH[3] * bs + BASH_REMATCH[4]))
+    grep -Fxq "inode: $number" <<<"$actual" && grep -Fxq "group: $group" <<<"$actual" &&
+        grep -Fxq "image offset: $offset bytes" <<<"$actual" ||
+        die "inode location mismatch for $image $path"
+}
+
 # The optional fifth and sixth arguments are captured before unmounting.
 compare_image() {
     local image=$1 name=$2 cli=$3 bs=$4 reference actual expected inode size sectors
-    local image_map metadata tree expected_size leaf entry indirect
+    local image_map metadata tree leaf entry indirect
     test -f "$image" && [[ ! -L $image ]] || die "expected a regular image file: $image"
     reference=$(debugfs -R "stat /lab/$name" "$image")
     actual=$("$cli" image "$image" "/lab/$name")
@@ -34,19 +48,23 @@ compare_image() {
     sectors=$(awk '/^Links:/ {print $NF}' <<<"$reference")
     [[ $expected =~ ^[1-9][0-9]*$ && $inode == "$expected" ]] ||
         die "inode mismatch for $image /lab/$name"
-    # Bound the batch independently of any size in the input image.
-    case "$name" in
-        empty.bin) expected_size=0 ;;
-        islands.bin) expected_size=12288 ;;
-        ladder.bin) expected_size=275456 ;;
-        fragmented.bin) expected_size=45056 ;;
-        unwritten.bin) expected_size=8192 ;;
-        *) die "unknown fixture file: $name" ;;
-    esac
-    [[ $size == "$expected_size" && $sectors =~ ^[0-9]+$ ]] &&
+    compare_location "$image" "/lab/$name" "$bs" "$actual"
+    # Bound the bmap batch: no fixture file reaches 10 MB.
+    [[ $size =~ ^[0-9]{1,7}$ && $sectors =~ ^[0-9]+$ ]] &&
         grep -Fxq "size: $size bytes" <<<"$actual" &&
         grep -Fxq "allocated: $sectors sectors of 512 B" <<<"$actual" ||
         die "metadata mismatch for $image /lab/$name"
+    if (( $# == 6 )); then
+        metadata=$(awk '/^\[metadata\]$/ {show=1} /^\[mapping\]$/ {exit} show' <<<"$actual")
+        diff -u --label 'GNU stat' --label 'image metadata' \
+            <(printf '%s\n' "$5") <(printf '%s\n' "$metadata")
+    fi
+    if [[ $reference == *'Type: symlink'* ]]; then
+        grep -Fxq 'mapping not decoded (symbolic link)' <<<"$actual" ||
+            die "missing symlink notice for $image /lab/$name"
+        printf 'MATCH: %s/%s symlink inode %d\n' "${image##*/}" "$name" "$inode"
+        return
+    fi
 
     if [[ $bs == 4096 && $size != 0 ]]; then
         tree=$(debugfs -R "ex /lab/$name" "$image")
@@ -76,9 +94,6 @@ compare_image() {
     image_map=$(normalize extinspect "$size" "$actual" "$bs")
     compare_bmap "$image" "/lab/$name" "$bs" "$size" "$image_map"
     if (( $# == 6 )); then
-        metadata=$(awk '/^\[metadata\]$/ {show=1} /^\[mapping\]$/ {exit} show' <<<"$actual")
-        diff -u --label 'GNU stat' --label 'image metadata' \
-            <(printf '%s\n' "$5") <(printf '%s\n' "$metadata")
         diff -u --label 'extinspect live' --label 'extinspect image' \
             <(printf '%s\n' "$6") <(printf '%s\n' "$image_map")
     fi

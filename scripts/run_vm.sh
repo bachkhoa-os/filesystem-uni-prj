@@ -61,7 +61,7 @@ stat_tool=stat
 if command -v gnustat >/dev/null; then stat_tool=gnustat; fi
 declare -A sources=()
 for tool in busybox bash awk cat chmod cmp cp dd debugfs diff dirname dumpe2fs e2fsck filefrag find grep \
-    head ln mkdir mkfifo mktemp mount od realpath rm rmdir sha256sum "$stat_tool" stat tail timeout tr \
+    head ln mkdir mkfifo mktemp mount od realpath rm rmdir sed sha256sum "$stat_tool" stat tail timeout tr \
     truncate umount uname wc; do
     # Take system binaries only, never a wrapper from the caller's PATH.
     source=$(PATH=/usr/bin:/usr/sbin command -v "$tool") || die "missing host tool: $tool"

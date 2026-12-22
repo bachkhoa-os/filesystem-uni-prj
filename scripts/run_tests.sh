@@ -8,9 +8,9 @@ cli=$4
 fixtures=$5
 log_dir=$(mktemp -d -- "$6/test-logs.XXXXXX")
 
-suites=('Metadata report' 'FIEMAP' 'Image decoder' 'CLI' 'Mapping diff' 'Fixture images')
-results=('NOT RUN' 'NOT RUN' 'NOT RUN' 'NOT RUN' 'NOT RUN' 'NOT RUN')
-counts=(- - - - - -)
+suites=('Metadata report' 'FIEMAP' 'Image decoder' 'CLI' 'Mapping diff' 'Fixture images' 'Bad images')
+results=('NOT RUN' 'NOT RUN' 'NOT RUN' 'NOT RUN' 'NOT RUN' 'NOT RUN' 'NOT RUN')
+counts=(- - - - - - -)
 status=0
 
 run_suite() {
@@ -36,9 +36,11 @@ run_suite 3 cli bash tests/test_live.sh "$cli"
 run_suite 4 mapping-diff bash tests/test_mapping_diff.sh
 if [[ -e $fixtures/ext3.img || -e $fixtures/ext4.img ]]; then
     run_suite 5 fixtures bash scripts/check_fixtures.sh "$fixtures" "$cli"
+    run_suite 6 bad-images bash tests/test_bad_images.sh "$fixtures" "$cli"
 else
     printf '\n== %s ==\nNo fixture images found in %s.\n' "${suites[5]}" "$fixtures"
     results[5]=SKIP
+    results[6]=SKIP
 fi
 
 border='+-----------------+---------+-------+'

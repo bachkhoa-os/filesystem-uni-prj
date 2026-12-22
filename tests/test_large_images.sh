@@ -40,6 +40,7 @@ check_path() {
     actual=$("$cli" image "$image" "$path")
     grep -Fxq "inode: $number" <<<"$actual" && grep -Fxq "size: $size bytes" <<<"$actual" ||
         die "inode or size mismatch for $path"
+    compare_location "$image" "$path" "$bs" "$actual" >/dev/null
     count=$(((size + bs - 1) / bs))
     image_map=$(normalize extinspect "$size" "$actual" "$bs")
     compare_bmap "$image" "$path" "$bs" "$size" "$image_map" >/dev/null

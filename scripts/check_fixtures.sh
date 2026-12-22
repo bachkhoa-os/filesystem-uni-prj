@@ -69,6 +69,21 @@ check_contents() (
     [[ -f empty.bin && ! -s empty.bin ]] || die "missing or nonempty empty.bin in $image"
 )
 
+# Files that only the --full fixtures contain.
+check_links() {
+    local image=$1 original link symlink location
+    original=$(debugfs -R 'stat /lab/islands.bin' "$image")
+    link=$(debugfs -R 'stat /lab/islands.link' "$image")
+    symlink=$(debugfs -R 'stat /lab/islands.sym' "$image")
+    location=$(debugfs -R 'imap /lab/far.bin' "$image")
+    [[ $link == "$original" && $link =~ Links:\ 2[[:space:]] ]] ||
+        die "islands.link is not a second link to islands.bin in $image"
+    [[ $symlink == *'Type: symlink'* && $symlink == *'"islands.bin"'* ]] ||
+        die "islands.sym is not a symlink to islands.bin in $image"
+    [[ $location =~ block\ group\ [1-9] ]] || die "far.bin is in block group 0 in $image"
+    printf '%s\n%s\n%s\n' "$link" "$symlink" "$location"
+}
+
 ext3="$fixtures/ext3.img"
 ext4="$fixtures/ext4.img"
 check_profile "$ext3" 1024 'has_journal filetype sparse_super large_file'
@@ -98,10 +113,17 @@ if [[ -n $unwritten ]]; then
     printf '%s\n' "$unwritten"
 fi
 
+names=(islands.bin empty.bin)
+if [[ -n $(debugfs -R 'stat /lab/far.bin' "$ext3" 2>/dev/null) ]]; then
+    check_links "$ext3"
+    check_links "$ext4"
+    names+=(islands.link islands.sym far.bin)
+fi
+
 if [[ $# == 2 ]]; then
     source "$scripts_dir/compare_image.sh"
     before=$(sha256sum -- "$ext3" "$ext4")
-    for name in islands.bin empty.bin; do
+    for name in "${names[@]}"; do
         compare_image "$ext3" "$name" "$2" 1024
         compare_image "$ext4" "$name" "$2" 4096
     done
