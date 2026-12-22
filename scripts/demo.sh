@@ -49,7 +49,8 @@ reference() {
     shift
     for request; do
         printf '$ debugfs -R "%s" %s\n' "$request" "$image"
-        debugfs -R "$request" "$image" 2>/dev/null
+        # On a terminal debugfs would open a pager and wait. The pipe avoids that.
+        debugfs -R "$request" "$image" 2>/dev/null | cat
     done
 }
 
