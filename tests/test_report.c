@@ -262,7 +262,16 @@ static void test_extent_terminal(void)
     stream = terminal(&master, 80);
     report_image(stream, "/link", &image);
     output = capture(stream, master);
-    assert(strstr(output, "INODE LOCATION") && !strstr(output, "BLOCK MAPPING"));
+    assert(strstr(output, "INODE LOCATION") && strstr(output, "mapping not decoded (symbolic link)"));
+    assert(!strstr(output, "MAPPING SOURCES"));
+    free(output);
+
+    size_t size = 0;
+    stream = open_memstream(&output, &size);
+    assert(stream != NULL);
+    report_image(stream, "/link", &image);
+    assert(fclose(stream) == 0);
+    assert(strstr(output, "[mapping]\nmapping not decoded (symbolic link)\n"));
     free(output);
     assert(setlocale(LC_CTYPE, "C"));
 }
@@ -321,6 +330,6 @@ int main(void)
     assert(strstr(output, "btime: 0 s + 000000000 ns since Unix epoch\n") != NULL);
     free(output);
 
-    puts("PASS: 17 synthetic metadata, mapping and terminal report cases");
+    puts("PASS: 18 synthetic metadata, mapping and terminal report cases");
     return 0;
 }

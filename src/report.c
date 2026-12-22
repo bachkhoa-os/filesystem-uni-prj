@@ -133,6 +133,16 @@ static void format_source(char text[SOURCE_SIZE], const struct map_source *sourc
     }
 }
 
+static bool has_mapping(uint16_t mode)
+{
+    return S_ISREG(mode) || S_ISDIR(mode);
+}
+
+static const char *type_notice(uint16_t mode)
+{
+    return S_ISLNK(mode) ? "mapping not decoded (symbolic link)" : "mapping not decoded (special file)";
+}
+
 static const char *mapping_notice(const struct file_mapping *mapping, const char **reason)
 {
     *reason = NULL;
@@ -653,7 +663,7 @@ static void terminal_report(struct terminal *t, const char *path,
                             const struct image_result *image)
 {
     uint32_t block_size = image ? image->block_size : 0;
-    bool show_map = !image || S_ISREG(meta->mode) || S_ISDIR(meta->mode);
+    bool show_map = !image || has_mapping(meta->mode);
     struct table table;
     if (show_map && mapping->status == MAPPING_COMPLETE)
         layout_table(t, &table, mapping, block_size);
@@ -684,6 +694,14 @@ static void terminal_report(struct terminal *t, const char *path,
     terminal_metadata(t, meta);
     if (show_map)
         terminal_mapping(t, mapping, block_size, &table);
+    else {
+        heading(t, "BLOCK MAPPING", false);
+        fputs("  ", t->out);
+        style(t, MUTED);
+        wrapped(t, type_notice(meta->mode), 2, false);
+        style(t, RESET);
+        fputc('\n', t->out);
+    }
     fputc('\n', t->out);
     rule(t, t->width, true);
     fputc('\n', t->out);
@@ -713,8 +731,10 @@ void report_image(FILE *stream, const char *file, const struct image_result *res
                     "group: %" PRIu32 "\nindex: %" PRIu32 "\nimage offset: %" PRIu64 " bytes\n",
             file, location->inode, location->group, location->index, location->offset);
     report_metadata(stream, &result->meta);
-    if (S_ISREG(result->meta.mode) || S_ISDIR(result->meta.mode))
+    if (has_mapping(result->meta.mode))
         print_mapping(stream, &result->mapping, result->block_size);
+    else
+        fprintf(stream, "[mapping]\n%s\n", type_notice(result->meta.mode));
 }
 
 static void begin_error(struct terminal *t, FILE *stream)
@@ -749,6 +769,44 @@ void report_usage(FILE *stream)
     end_error(&t);
 }
 
+/* Names follow dumpe2fs. A bit without a name is printed as hex. */
+static const char *const feature_names[FEATURE_SETS][32] = {
+    [FEATURE_COMPAT] = {
+        "dir_prealloc", "imagic_inodes", "has_journal", "ext_attr", "resize_inode", "dir_index",
+        "lazy_bg", [8] = "snapshot_bitmap", "sparse_super2", "fast_commit", "stable_inodes",
+        "orphan_file",
+    },
+    [FEATURE_INCOMPAT] = {
+        "compression", "filetype", "needs_recovery", "journal_dev", "meta_bg", [6] = "extent",
+        "64bit", "mmp", "flex_bg", "ea_inode", [12] = "dirdata", "metadata_csum_seed",
+        "large_dir", "inline_data", "encrypt", "casefold",
+    },
+    [FEATURE_RO_COMPAT] = {
+        "sparse_super", "large_file", [3] = "huge_file", "uninit_bg", "dir_nlink", "extra_isize",
+        "has_snapshot", "quota", "bigalloc", "metadata_csum", "replica", "read-only", "project",
+        "shared_blocks", "verity", "orphan_present",
+    },
+};
+
+static void print_features(const char *title, const uint32_t masks[FEATURE_SETS])
+{
+    static const char *const sets[] = {"compat", "incompat", "ro_compat"};
+    const char *separator = title;
+    for (int set = 0; set < FEATURE_SETS; ++set) {
+        for (int bit = 0; bit < 32; ++bit) {
+            const uint32_t flag = UINT32_C(1) << bit;
+            if (!(masks[set] & flag))
+                continue;
+            fputs(separator, stderr);
+            separator = ", ";
+            if (feature_names[set][bit])
+                fputs(feature_names[set][bit], stderr);
+            else
+                fprintf(stderr, "%s 0x%" PRIx32, sets[set], flag);
+        }
+    }
+}
+
 void report_image_error(const char *path, const char *file, const struct image_error *error)
 {
     struct terminal t;
@@ -757,12 +815,10 @@ void report_image_error(const char *path, const char *file, const struct image_e
     error_path(&t, path);
     fputs(" for ", stderr);
     error_path(&t, file);
-    if (error->unit != NULL) {
-        if (strcmp(error->unit, "mask") == 0)
-            fprintf(stderr, " (mask 0x%" PRIx64 ")", error->value);
-        else
-            fprintf(stderr, " at %s %" PRIu64, error->unit, error->value);
-    }
+    if (error->unit != NULL)
+        fprintf(stderr, " at %s %" PRIu64, error->unit, error->value);
+    print_features("; unexpected: ", error->unexpected);
+    print_features("; missing: ", error->missing);
     if (error->system_error != 0)
         fprintf(stderr, ": %s", strerror(error->system_error));
     end_error(&t);

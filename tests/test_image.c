@@ -223,6 +223,29 @@ static void changed(struct fixture *f, size_t offset, size_t width, uint32_t val
     memcpy(f->data + offset, saved, width);
 }
 
+/* Every differing bit must reach the report, across all three masks. */
+static void test_feature_differences(struct fixture *f, int ext4)
+{
+    unsigned char *sb = f->data + 1024;
+    unsigned char saved[12];
+    struct image_result result;
+    struct image_error error;
+    memcpy(saved, sb + 92, sizeof(saved));
+    put_le(sb + 92, 0x20, 4);
+    put_le(sb + 96, 0x80000280, 4);
+    put_le(sb + 100, 0x401, 4);
+    write_fixture(f);
+    assert(inspect_image(f->path, "/", &result, &error) == 3);
+    ++inspections;
+    assert(strstr(error.reason, "features") && error.value == 1024 + 92);
+    assert(error.unexpected[FEATURE_COMPAT] == 0x20 && error.missing[FEATURE_COMPAT] == 0x04);
+    assert(error.unexpected[FEATURE_INCOMPAT] == 0x80000280);
+    assert(error.missing[FEATURE_INCOMPAT] == (ext4 ? 0x42U : 0x02U));
+    assert(error.unexpected[FEATURE_RO_COMPAT] == 0x400 && error.missing[FEATURE_RO_COMPAT] == 0x02);
+    memcpy(sb + 92, saved, sizeof(saved));
+    write_fixture(f);
+}
+
 static void test_metadata(struct fixture *f)
 {
     const uint32_t off = 37 * f->block_size;
@@ -537,6 +560,7 @@ static void test_profile(int ext4)
     changed(&f, 10 * bs + 4, 2, bs + 4, "/lab/file", "record length");
     changed(&f, 10 * bs + 6, 1, 20, "/lab/file", "record length");
     changed(&f, lab + 32, 4, ext4 ? 0x81000 : 0x1000, "/lab/file", "indexed");
+    test_feature_differences(&f, ext4);
     test_metadata(&f);
     if (ext4) {
         changed(&f, lab + 46, 2, 2, "/lab/file", "extent depth");

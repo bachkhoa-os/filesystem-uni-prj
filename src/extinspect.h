@@ -72,11 +72,16 @@ struct image_result {
     struct file_mapping mapping;
 };
 
+enum feature_set { FEATURE_COMPAT, FEATURE_INCOMPAT, FEATURE_RO_COMPAT, FEATURE_SETS };
+
 struct image_error {
     const char *reason;
     int system_error;
     const char *unit;
     uint64_t value;
+    /* Feature bits that differ from the accepted profile, one mask per set. */
+    uint32_t unexpected[FEATURE_SETS];
+    uint32_t missing[FEATURE_SETS];
 };
 
 /* Successful callers own mapping.ranges. Live may report a separate mapping error. */

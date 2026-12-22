@@ -56,16 +56,26 @@ static int check_features(struct image *image, const unsigned char *sb)
     if (state != EXT_VALID_FS)
         return invalid_at(image, "filesystem is not clean", SUPER_OFFSET + 58);
 
-    const uint32_t expected_incompat = FILETYPE | (image->ext4 ? EXTENT : 0);
-    const uint32_t compat = read_le32(sb + 92);
-    const uint32_t ro_compat = read_le32(sb + 100);
-    if (compat != HAS_JOURNAL)
-        return image_fail(image, 3, "unexpected compatible feature mask", 0, "mask", compat);
-    if (incompat != expected_incompat)
-        return image_fail(image, 3, "unexpected incompatible feature mask", 0, "mask", incompat);
-    if (ro_compat != SPARSE_SUPER_LARGE_FILE)
-        return image_fail(image, 3, "unexpected read-only compatible feature mask", 0, "mask", ro_compat);
-    return 0;
+    const uint32_t actual[FEATURE_SETS] = {
+        [FEATURE_COMPAT] = read_le32(sb + 92),
+        [FEATURE_INCOMPAT] = incompat,
+        [FEATURE_RO_COMPAT] = read_le32(sb + 100),
+    };
+    const uint32_t expected[FEATURE_SETS] = {
+        [FEATURE_COMPAT] = HAS_JOURNAL,
+        [FEATURE_INCOMPAT] = FILETYPE | (image->ext4 ? EXTENT : 0),
+        [FEATURE_RO_COMPAT] = SPARSE_SUPER_LARGE_FILE,
+    };
+    if (memcmp(actual, expected, sizeof(actual)) == 0)
+        return 0;
+    /* Report every difference at once, so one run explains the whole mismatch. */
+    int status = invalid_at(image, "filesystem features do not match the supported profile",
+                            SUPER_OFFSET + 92);
+    for (int set = 0; set < FEATURE_SETS; ++set) {
+        image->error->unexpected[set] = actual[set] & ~expected[set];
+        image->error->missing[set] = expected[set] & ~actual[set];
+    }
+    return status;
 }
 
 static int read_superblock(struct image *image)

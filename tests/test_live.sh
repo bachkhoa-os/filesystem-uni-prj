@@ -46,6 +46,7 @@ grep -Fq -- "$tmp/missing" "$tmp/stderr" || fail 'missing path in system diagnos
 
 ln -s empty "$tmp/link"
 expect_status 2 live "$tmp/link"
+grep -Fq 'symlinks are not followed' "$tmp/stderr" || fail 'unclear symlink diagnostic'
 mkdir -- "$tmp/dir"
 : >"$tmp/dir/file"
 ln -s dir "$tmp/dir-link"

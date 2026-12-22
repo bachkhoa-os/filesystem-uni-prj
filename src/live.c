@@ -22,7 +22,7 @@ const char *read_live(const char *path, struct file_meta *meta, struct file_mapp
     };
     int fd = (int)syscall(SYS_openat2, AT_FDCWD, path, &how, sizeof(how));
     if (fd < 0)
-        return "openat2";
+        return errno == ELOOP ? "symlinks are not followed in live mode for" : "openat2";
 
     int rc = statx(fd, "", AT_EMPTY_PATH, STATX_BASIC_STATS | STATX_BTIME, &stx);
     int stat_error = errno;
