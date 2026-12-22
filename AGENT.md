@@ -15,6 +15,7 @@ The point of the project is that the two answers can be compared with each other
 | `make DEBUG=1` | Build with `-O0 -g -fsanitize=address,undefined` |
 | `make test` | Unit tests on hand-built buffers, plus fixture tests if images exist. No root needed. |
 | `make clean` | Remove `build/` |
+| `bash scripts/run_vm.sh <fixtures>` | Mounted comparison and all suites in QEMU, without root. State lives in `.vm/`. |
 
 - Compiler flags: `-std=gnu11 -Wall -Wextra -Wpedantic -Werror`. Warnings are bugs.
 - Dependencies: GCC, Make, libc, Linux UAPI headers (`<linux/fiemap.h>`, `<linux/fs.h>`). **Do not link `libext2fs`**: e2fsprogs is used only as an independent check, never inside the tool.
@@ -28,8 +29,10 @@ src/report.c      all printing; shared by both modes
 src/live.c        opens one fd for statx and FIEMAP; knows nothing about ext on-disk format
 src/fiemap.c      FIEMAP batching, validation and range collection
 src/image.c       superblock, group descriptors, inode lookup, directory walk
+src/image_map.c   shared mapping checks: block bounds, overlaps, cycles, ranges
 src/map_ext3.c    direct / single / double indirect decoder
 src/map_ext4.c    extent tree decoder (depth 0 and 1)
+src/mapping.c     growable list of ranges, used by both modes
 src/io_exact.c    pread_exact() and bounds helpers
 src/le.h          explicit little-endian readers
 tests/  scripts/  fixtures/   (fixtures/*.img is not committed)

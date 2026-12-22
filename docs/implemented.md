@@ -1,10 +1,12 @@
 # extinspect — phần đã triển khai và kiểm chứng
 
+**[measured] Phần kỹ thuật của Sprint 4 hoàn thành ngày 22/12/2026.** Xem [báo cáo Sprint 4](sprint-4.md) để biết số liệu mới nhất. Báo cáo cuối kỳ chưa xong.
+
 **[measured] Sprint 3 hoàn thành ngày 12/12/2026.** Cả hai chế độ đã trả metadata và ánh xạ của tệp thường. Kết quả của 7 tệp mẫu, gồm 297 block logic, khớp với các công cụ tham chiếu. Xem [báo cáo Sprint 3](sprint-3.md) để chạy lại và kiểm tra từng ranh giới.
 
 ## 1. Snapshot khi kết thúc Sprint 2
 
-Các số dòng, danh sách tệp và lịch sử dưới đây ghi lại thời điểm nghiệm thu Sprint 2. Mục 2 và mục 6 mô tả trạng thái sau Sprint 3.
+Các số dòng, danh sách tệp và lịch sử dưới đây ghi lại thời điểm nghiệm thu Sprint 2. Mục 2 và mục 6 mô tả trạng thái hiện tại.
 
 - `extinspect` là CLI chỉ đọc viết bằng C, biên dịch theo GNU C11. `live` hỏi kernel về regular file trên filesystem đang mount. `image` tra inode theo đường dẫn tuyệt đối tính từ root của disk image.
 - **kết quả đo** tại thư mục gốc trước khi thêm tài liệu này. Hai lệnh `ls` liệt kê gốc và các tệp, thư mục ngay bên dưới mỗi thư mục dự án. Các khối lệnh trích nguyên dòng output. `wc -l` gồm cả dòng trống và chú thích. `.gitignore` liệt kê `/build/` và `/fixtures/`.
@@ -76,7 +78,13 @@ b992a1e (HEAD -> main, origin/main, origin/HEAD) Add project description to READ
 - `src/image_map.c` chọn bộ giải mã theo profile và cờ extent của inode. Thư mục và tệp thường đều dùng `src/map_ext3.c` hoặc `src/map_ext4.c`. Bộ giải mã kiểm tra giới hạn địa chỉ, loại bỏ kết quả dở dang khi lỗi và chặn trường hợp một block vừa chứa con trỏ vừa được báo là dữ liệu.
 - `src/report.c` in bốn phần `[resolve]`, `[inode]`, `[metadata]` và `[mapping]` cho tệp thường. Mỗi hàng ánh xạ chỉ ra nguồn trong inode, bảng con trỏ, leaf hoặc khoảng trống của cây extent.
 - **[measured]** `scripts/compare_image.sh` đối chiếu với `debugfs` trên image đã unmount. `scripts/check_live.sh` đối chiếu thêm với kết quả `live`, `stat` và `filefrag` đã thu khi mount chỉ đọc. SHA-256 của hai image giữ nguyên. Bài kiểm ngoại tuyến `tests/test_large_images.sh` khớp thêm 3947 block trên hai image tạm.
-- **[synthetic]** Bộ kiểm thử gồm 3 ca báo cáo, 15 ca FIEMAP, 128 lượt đọc image tự dựng, 22 ca CLI và kiểm tra đường dẫn, 11 ca so sánh ánh xạ. Nhóm thứ sáu kiểm tra hai image thật. Xem kết quả mới trong [báo cáo Sprint 3](sprint-3.md#3-cách-kiểm-chứng).
+- **[synthetic]** Khi nghiệm thu Sprint 3, bộ kiểm thử gồm 3 ca báo cáo, 15 ca FIEMAP, 128 lượt đọc image tự dựng, 22 ca CLI và kiểm tra đường dẫn, 11 ca so sánh ánh xạ. Nhóm thứ sáu kiểm tra hai image thật. Giao diện terminal thêm sau đó nâng số ca báo cáo lên 17. Số ca hiện tại nằm trong [báo cáo Sprint 4](sprint-4.md#4-cách-kiểm-chứng).
+
+**Sprint 4 · Xong phần kỹ thuật**
+
+- `scripts/make_fixtures.sh --full` thêm hard link, symlink và inode ngoài group 0 trên cả hai image. `scripts/compare_image.sh` đối chiếu thêm vị trí inode với `debugfs imap`.
+- `tests/test_bad_images.sh` thử 22 bản sao image hỏng. `scripts/run_vm.sh` chạy mọi phép kiểm cần mount trong QEMU. `scripts/demo.sh` là kịch bản trình bày.
+- `src/image.c` và `src/report.c` nêu tên feature thừa hoặc thiếu so với profile.
 
 ## 3. Kiểm chứng Sprint 1 và Sprint 2
 
@@ -243,12 +251,12 @@ tests/test_live.sh: line 81: find: command not found
 PASS: 22 cases (13 CLI, 9 fixture path rejections)
 ```
 
-## 6. Giới hạn sau Sprint 3 và công việc còn lại
+## 6. Giới hạn và công việc còn lại
 
 - `image` yêu cầu tệp image thường đã unmount, filesystem bắt đầu ở byte 0 và đúng profile trong README. Chương trình kiểm tra trạng thái sạch và cờ `needs_recovery`. Người dùng chịu trách nhiệm unmount. Với các profile không có `64bit`, trường `s_desc_size` bằng 0 hoặc 32 đều chỉ descriptor 32 byte.
 - ext3 hỗ trợ tới hết block logic 65803. ext4 hỗ trợ depth 0 và 1. Chương trình từ chối triple indirect, depth lớn hơn 1, thư mục có chỉ mục và dữ liệu inline. Kiểm tra ánh xạ trong từng inode không thay thế `e2fsck` trên toàn image.
 - `live` dùng `openat2`, `statx` và FIEMAP cho regular file. Nếu thiếu FIEMAP, CLI vẫn in metadata. Nếu truy vấn lỗi giữa chừng, CLI báo `mapping incomplete` và trả mã 2.
-- **[synthetic]** `image` đã kiểm tra symlink cuối path, từ chối symlink giữa path và tra inode ở group 1. `live` từ chối symlink. Sprint 4 sẽ bổ sung fixture thật cho hard link, symlink, inode ngoài group 0 và bộ image lỗi trên các bản sao riêng, sau đó hoàn thiện demo và báo cáo.
+- **[synthetic]** `image` đã kiểm tra symlink cuối path, từ chối symlink giữa path và tra inode ở group 1. `live` từ chối symlink. Sprint 4 đã xác nhận các trường hợp này trên image thật. Việc còn lại là báo cáo cuối kỳ.
 - **[measured]** Cả bốn image gốc trong `fixtures/sprint1` và `fixtures/sprint2` khớp SHA-256 đã lưu. Máy ảo Sprint 3 có GNU `find`. `tests/test_live.sh` hiện dừng nếu `find` thất bại, tránh báo PASS khi không thể kiểm tra thư mục bên ngoài.
 
 ## 7. Giới hạn của hồ sơ cũ

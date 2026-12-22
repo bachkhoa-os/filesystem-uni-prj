@@ -16,7 +16,7 @@ Hai cách ra cùng kết quả thì đáng tin. Nếu lệch, decoder sai hoặc
 
 **Disk image** là một file thường chứa nguyên một filesystem. Tạo bằng `truncate`, rồi chạy `mke2fs` lên file đó. Dùng image để thử thoải mái mà không đụng vào ổ thật.
 
-> **[measured] Sprint 3 hoàn thành.** Cả 297 block logic của 7 tệp mẫu trên hai image đều khớp giữa `image`, `live` và `debugfs`. Hai tệp rỗng trong bộ mẫu không có ánh xạ. Xem [kết quả và cách chạy lại](docs/sprint-3.md).
+> **[measured] Phần kỹ thuật của Sprint 4 hoàn thành.** Trên bộ mẫu mở rộng, 13 lượt tệp với 317 block logic khớp giữa `image`, `live` và `debugfs`. 22 bản sao image hỏng đều bị từ chối. Xem [kết quả và cách chạy lại](docs/sprint-4.md).
 
 ## 1. Hai chế độ
 
@@ -158,7 +158,7 @@ Khi tạo lại image, vị trí vật lý có thể thay đổi. Lấy số blo
 - ext3 block size 1 KiB: direct, single indirect, double indirect.
 - ext4 block size 4 KiB: extent tree depth 0 và 1.
 
-Sprint 4 sẽ kiểm chứng hard link, symlink và inode ngoài group 0 trên bộ image mở rộng.
+Hard link, symlink và inode ngoài group 0 được kiểm chứng trên cả hai image của bộ mẫu Sprint 4.
 
 **Giới hạn**
 
@@ -182,7 +182,7 @@ Cả hai profile dùng inode 256 byte và group descriptor 32 byte.
 | ro_compat | `sparse_super`, `large_file` | `sparse_super`, `large_file` |
 | Cần test | direct, single indirect, double indirect | extent tree depth 0 và 1 |
 
-Bộ mẫu theo kế hoạch gồm các tệp sau. Hai hàng cuối thuộc Sprint 4.
+Bộ mẫu gồm các tệp sau. Hai hàng cuối chỉ có khi tạo với `--full`.
 
 | File | Mục đích |
 | --- | --- |
@@ -192,13 +192,14 @@ Bộ mẫu theo kế hoạch gồm các tệp sau. Hai hàng cuối thuộc Spri
 | `unwritten.bin` (ext4) | Tạo bằng `fallocate`, chỉ có extent unwritten |
 | `empty.bin` | Size 0 |
 | `islands.link`, `islands.sym` | Hard link và symlink tới `islands.bin` |
-| một file có inode ngoài group 0 | Kiểm tra công thức group/index |
+| `far.bin`, inode ngoài group 0 | Kiểm tra công thức group/index |
 
-**[design]** Để tạo bộ mẫu Sprint 3 trong thư mục mới, chạy từ thư mục gốc của dự án. Bỏ qua bước này khi đã có `fixtures/sprint2`.
+**[design]** Chạy từ thư mục gốc của dự án. Mỗi lệnh cần một thư mục chưa tồn tại. Các ví dụ ở mục 3 dùng `fixtures/sprint2`. Demo và phép kiểm đầy đủ dùng `fixtures/sprint4`.
 
 ```bash
 mkdir -p fixtures
 bash scripts/make_fixtures.sh fixtures/sprint2 --with-unwritten
+bash scripts/make_fixtures.sh fixtures/sprint4 --full
 ```
 
 Script tạo hai image 64 MiB bằng `mke2fs -d`, thêm `unwritten.bin` bằng `debugfs` trên image mới và kiểm tra bằng `dumpe2fs -h`, `e2fsck -fn` và `debugfs`. Bước này không cần mount. Chỉ script đối chiếu `live` ở mục 7 cần quyền mount và unmount. Kernel mới thường dùng driver ext4 để mount cả image ext3.
@@ -239,20 +240,27 @@ make
 make inspect FILE=README.md
 build/extinspect image fixtures/sprint2/ext3.img /lab/ladder.bin
 build/extinspect image fixtures/sprint2/ext4.img /lab/fragmented.bin
-make test fixtures=fixtures/sprint2
-make DEBUG=1 test fixtures=fixtures/sprint2
+make test fixtures=fixtures/sprint4
+make DEBUG=1 test fixtures=fixtures/sprint4
 bash tests/test_large_images.sh build/release/extinspect
+bash scripts/demo.sh
 ```
 
-`make test` mặc định dùng `fixtures/sprint1`. Nếu cả `ext3.img` lẫn `ext4.img` đều vắng mặt, nhóm kiểm thử image thật sẽ báo `SKIP`. Muốn kiểm đủ 297 block, dùng `fixtures=fixtures/sprint2` với mẫu unwritten. Bài kiểm thư mục lớn chạy riêng, tự tạo và dọn hai image tạm.
+`make test` mặc định dùng `fixtures/sprint1`. Nếu cả `ext3.img` lẫn `ext4.img` đều vắng mặt, hai nhóm kiểm thử image thật sẽ báo `SKIP`. Dùng `fixtures=fixtures/sprint4` để kiểm đủ mọi trường hợp. Bài kiểm thư mục lớn chạy riêng, tự tạo và dọn hai image tạm.
 
 **[measured]** Trên Linux có loop device, lệnh sau mount từng image với `loop,ro,noload`, lưu kết quả `live`, `stat` và `filefrag`, rồi unmount trước khi chạy `image` và `debugfs`. Script so sánh ánh xạ theo byte và kiểm lại SHA-256.
 
 ```bash
-bash scripts/check_live.sh fixtures/sprint2 build/release/extinspect
+bash scripts/check_live.sh fixtures/sprint4 build/release/extinspect
 ```
 
-Xem [Sprint 1 — metadata](docs/sprint-1.md), [Sprint 2 — FIEMAP và tra inode](docs/sprint-2.md) và [Sprint 3 — giải mã ánh xạ dữ liệu](docs/sprint-3.md).
+**[measured]** Nếu không muốn dùng quyền root, chạy cùng phép kiểm trong máy ảo QEMU. Cần có sẵn cả bản release và bản debug từ hai lệnh `make test` ở trên.
+
+```bash
+bash scripts/run_vm.sh fixtures/sprint4
+```
+
+Xem [Sprint 1 — metadata](docs/sprint-1.md), [Sprint 2 — FIEMAP và tra inode](docs/sprint-2.md), [Sprint 3 — giải mã ánh xạ dữ liệu](docs/sprint-3.md) và [Sprint 4 — liên kết, inode ngoài group 0 và image lỗi](docs/sprint-4.md).
 
 Quy ước cho coding agent nằm trong [AGENT.md](AGENT.md).
 
