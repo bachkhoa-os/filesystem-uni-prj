@@ -4,8 +4,25 @@
 set -euo pipefail
 export LC_ALL=C
 
+# Colour the status words on a terminal, also when a command typed there pipes
+# them through tail. Logs redirect stderr too, so they stay plain.
+color=false
+if [[ -t 2 && ( -t 1 || -p /dev/stdout ) && ${TERM-} != dumb && -z ${NO_COLOR+set} ]]; then
+    color=true
+fi
+
+# paint <fd> <colour> <word>
+paint() {
+    if $color; then
+        printf '\033[%sm%s\033[0m' "$2" "$3" >&"$1"
+    else
+        printf '%s' "$3" >&"$1"
+    fi
+}
+
 fail() {
-    printf 'FAIL: %s\n' "$*" >&2
+    paint 2 '1;31' FAIL
+    printf ': %s\n' "$*" >&2
     exit 1
 }
 
@@ -50,7 +67,8 @@ reject() {
     [[ $status == 3 ]] || fail "expected exit 3, got $status for: $expected"
     [[ ! -s $work/stdout ]] || fail "printed a report for: $expected"
     grep -Fq -- "$expected" "$work/stderr" || fail "expected '$expected', got '$(<"$work/stderr")'"
-    printf 'REJECTED %s %s: %s\n' "$fs.img" "$path" "$(sed "s|$work/||" "$work/stderr")"
+    paint 1 '1;33' REJECTED
+    printf ' %s %s: %s\n' "$fs.img" "$path" "$(sed "s|$work/||" "$work/stderr")"
     cases=$((cases + 1))
 }
 
@@ -90,4 +108,5 @@ reject ext4 /lab/fragmented.bin 'invalid block range' poke $((leaf * 4096 + 12 +
 grep -Fq 'at filesystem block 16384' "$work/stderr" || fail 'wrong extent block in diagnostic'
 
 sha256sum -c - <<<"$before" >/dev/null || fail 'an original image changed'
-printf 'PASS: %d damaged image copies rejected\n' "$cases"
+paint 1 '1;32' PASS
+printf ': %d damaged image copies rejected\n' "$cases"

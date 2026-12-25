@@ -87,7 +87,7 @@ test: test-start all $(unit_tests)
 	@bash scripts/run_tests.sh "$(report_test)" "$(fiemap_test)" "$(image_test)" "$(cli)" "$(fixtures)" "$(out)"
 
 test-start:
-	@printf 'extinspect tests (%s)\n\n== Build ==\n' '$(variant)'
+	@bash scripts/run_tests.sh --start "$(variant)" "$(fixtures)"
 
 clean:
 	rm -rf build
